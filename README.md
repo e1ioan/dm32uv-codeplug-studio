@@ -41,7 +41,7 @@ Other conveniences include CSV import/export for supported lists, searching, pag
 ## Safety and compatibility
 
 - **Unofficial project.** Not affiliated with or endorsed by Baofeng. The binary file format has been reverse-engineered, and some record layouts or metadata remain uncertain.
-- **Known format:** the supplied research/test format is a 659,456-byte `.data` file with firmware-family marker `DM32.NRF.01.049`. Other firmware families or codeplug versions may be rejected.
+- **Known formats:** the verified 659,456-byte `.data` CPS formats are `DM32.NRF.01.049` and `DM32.01.L01.048`. Other firmware families or codeplug versions may be rejected.
 - **Always keep the original `.data` file.** A saved file is not guaranteed to be accepted by official CPS simply because it loads in the editor.
 - **Verify edited files in CPS before programming your radio**, especially after deleting records or changing DMR, RX groups, and scan membership. Do not program unverified changes on a radio you depend on.
 - **Privacy:** no backend is needed; `.data` files stay in your browser. Do not publish your personal codeplug files in GitHub repositories; they may include subscriber IDs, contacts, or stored locations.
@@ -78,6 +78,7 @@ node tests/scan-index-tests.js
 node tests/bulk-tests.js
 node tests/extras-tests.js
 node tests/extras-csv-tests.js
+node tests/fw-048-tests.js /path/to/your-dm32-01-l01-048.data
 ```
 
 Tests need a **private local copy** of a compatible sample because no radio configuration data is distributed in this repository. You can also pass the `.data` path as the first argument to an individual test. The tests exercise parsing and editing logic, but do **not** replace verification in official CPS.

@@ -26,7 +26,7 @@ function unchanged(a,b){return Object.entries(b).every(([k,v])=>String(a[k])===S
 P.keys=function(){const b=this.bytes,p=this.block(0x04),flags=b[p+0x85],result={lockKey:!!(flags&1),knobLock:!!(flags&2),sideKeyLock:!!(flags&4),lockDelay:b[p+0x86],longPress:b[p+0x93]+1};for(const [key,rel]of Object.entries(KEY_FIELDS))result[key]=b[p+rel];return result};
 P.setKeys=function(patch){assert(patch&&typeof patch==='object','Invalid keys');if(unchanged(this.keys(),patch))return 0;return this.change('Key and lock settings',()=>{const b=this.bytes,p=this.block(0x04);for(const [k,v]of Object.entries(patch)){
   if(['lockKey','knobLock','sideKeyLock'].includes(k)){assert(typeof v==='boolean','Expected a boolean for '+k);let bit={lockKey:1,knobLock:2,sideKeyLock:4}[k];b[p+0x85]=(b[p+0x85]&~bit)|(v?bit:0)}
-  else if(k==='lockDelay'){assert(Number.isInteger(v)&&v>=5&&v<=60,'Keypad lock delay must be 5–60 seconds');b[p+0x86]=v}
+  else if(k==='lockDelay'){assert(Number.isInteger(v)&&(v===0||(v>=5&&v<=60)),'Keypad lock delay must be 0 (Off) or 5–60 seconds');b[p+0x86]=v}
   else if(k==='longPress'){assert(Number.isInteger(v)&&v>=1&&v<=5,'Long press time is 1–5');b[p+0x93]=v-1}
   else if(Object.hasOwn(KEY_FIELDS,k)){assert(Number.isInteger(v)&&v>=0&&v<FUN.length,'Unsupported key function');b[p+KEY_FIELDS[k]]=v}
   else throw Error('Unknown key setting '+k)

@@ -50,7 +50,7 @@
     assert(HEADERS[type],'Unknown CSV type');
     let rows=[HEADERS[type]];
     if(type==='channels'){
-      for(const c of cp.channels())rows.push([c.id,c.name,c.rx?.toFixed(5)??'',c.tx?.toFixed(5)??'',modeNames[c.mode],powerNames[c.power]??c.power,c.txBlocked,c.bandwidth,c.digital?'':c.rxTone,c.digital?'':c.txTone,c.squelch,c.color??'',c.timeslot??'',c.scanAdd,c.scanIndex===0?'None':`#${c.scanIndex} · ${cp.scan(c.scanIndex).name}`]);
+      for(const c of cp.channels())rows.push([c.id,c.name,c.rx?.toFixed(5)??'',c.tx?.toFixed(5)??'',modeNames[c.mode],powerNames[c.power]??c.power,c.txBlocked,c.bandwidth,c.digital?'':c.rxTone,c.digital?'':c.txTone,c.squelch,c.color??'',c.timeslot??'',c.scanAdd,c.scanIndex===0?'None':(c.scanIndex<=cp.scanCount?`#${c.scanIndex} · ${cp.scan(c.scanIndex).name}`:`#${c.scanIndex}`)]);
     }else for(const l of (type==='zones'?cp.zones():cp.scans()))rows.push([l.id,l.name,l.members.join(';')]);
     return stringify(rows);
   }
