@@ -18,10 +18,10 @@
   <nav class="tabs"><button class="tab active" data-tab="channels">Channels</button><button class="tab" data-tab="zones">Zones</button><button class="tab" data-tab="scans">Scan lists</button><button class="tab" data-tab="talkgroups">Talk Groups</button><button class="tab" data-tab="rxgroups">RX Group Lists</button><button class="tab" data-tab="keys">Key Settings</button><button class="tab" data-tab="about">About / safety</button><button class="btn small" id="focusToggle" style="margin-left:auto;align-self:center">Hide header · Focus mode</button></nav>
   <main class="content" id="main"></main>
  </div>
- <div class="empty panel" id="welcome"><div style="font-size:42px">▤</div><h2>Build your codeplug without fighting CPS</h2><p>Load a Baofeng DM‑32UV <b>.data</b> file and edit channels, zone membership and scan lists in one place. All work stays on your computer. Saving patches the original image; it does not recreate undocumented settings.</p><div class="drop" id="drop"><b>Choose a .data file</b> or drag it here<br><small class="muted">Supported format: DM32.NRF.01.049 · 659,456 bytes</small></div></div>
+ <div class="empty panel" id="welcome"><div style="font-size:42px">▤</div><h2>Build your codeplug without fighting CPS</h2><p>Load a Baofeng DM‑32UV <b>.data</b> file and edit channels, zone membership and scan lists in one place. All work stays on your computer. Saving patches the original image; it does not recreate undocumented settings.</p><div class="drop" id="drop"><b>Choose a .data file</b> or drag it here<br><small class="muted">Supported formats: DM32.NRF.01.049, DM32.01.L01.048 · 659,456 bytes</small></div></div>
  <footer class="footnote">Unofficial reverse-engineered editor · Not affiliated with Baofeng · Always retain your original .data file and validate changes in the manufacturer's CPS.</footer>
 </div><div id="modalRoot"></div><div id="toast" class="flash hide" role="status"></div><script>
-/* DM-32UV CPS .data byte-preserving editor, layout DM32.NRF.01.049.
+/* DM-32UV CPS .data byte-preserving editor (DM32.NRF.01.049, DM32.01.L01.048).
  * No dependencies; works in browsers and Node 18+.
  * Unsupported/opaque bytes are never synthesized during ordinary edits.
  * Source: DM32-Protocol-Spec/05-DATA-STRUCTURES.md + 06-ENCODING.md
@@ -39,6 +39,15 @@
   // scan-list ID (0=None; 1..32 in CPS). Bits 6/7 are independent flags.
   const SCAN_INDEX_MASK=0x3f;
   const SUPPORTED='DM32.NRF.01.049';
+  const SUPPORTED_FIRMWARES=['DM32.NRF.01.049','DM32.01.L01.048'];
+  function isUnusedChannelSlot(slot){
+    if(slot.every(x=>x===0||x===255))return true;
+    const nameBlank=slot.slice(0,16).every(x=>x===0||x===255);
+    if(!nameBlank)return false;
+    // OEM CPS (observed on DM32.01.L01.048) pre-populates slot channelCount+1
+    // with an unnamed 400.00000 MHz placeholder record (00 00 00 40 RX & TX).
+    return slot[16]===0&&slot[17]===0&&slot[18]===0&&slot[19]===0x40&&slot[20]===0&&slot[21]===0&&slot[22]===0&&slot[23]===0x40;
+  }
   const CTCSS=[67,69.3,71.9,74.4,77,79.7,82.5,85.4,88.5,91.5,94.8,97.4,100,103.5,107.2,110.9,114.8,118.8,123,127.3,131.8,136.5,141.3,146.2,151.4,156.7,159.8,162.2,165.5,167.9,171.3,173.8,177.3,179.9,183.5,186.2,189.9,192.8,196.6,199.5,203.5,206.5,210.7,218.1,225.7,229.1,233.6,241.8,250.3,254.1];
   const DCS='023 025 026 031 032 036 043 047 051 053 054 065 071 072 073 074 114 115 116 122 125 131 132 134 143 145 152 155 156 162 165 172 174 205 212 223 225 226 243 244 245 246 251 252 255 261 263 265 266 271 274 306 311 315 325 331 332 343 346 351 356 364 365 371 411 412 413 423 431 432 445 446 452 454 455 462 464 465 466 503 506 516 523 526 532 546 565 606 612 624 627 631 632 654 662 664 703 712 723 731 732 734 743 754'.split(' ');
   function invariant(x,m){if(!x)throw Error(m)}
@@ -60,7 +69,7 @@
   function pageMap(b){const m=new Map();for(let o=0;o<b.length;o+=PAGE){let id=b[o+PAGE-1];if(id===0||id===255)continue;invariant(!m.has(id),'Duplicate logical page ID 0x'+id.toString(16));m.set(id,o)}return m}
   class Codeplug {
     constructor(input){this.original=asBytes(input);this.bytes=this.original.slice();this.audit=[];this.checkLayout()}
-    checkLayout(){const b=this.bytes;invariant(b.length===659456,'Unsupported file length '+b.length+' (expected 659456 for this CPS image)');this.firmware=str(b,0x30,32);invariant(this.firmware===SUPPORTED,'Unsupported firmware family: '+this.firmware+' (requires '+SUPPORTED+')');this.pages=pageMap(b);for(const x of [0x11,0x12,0x5c])invariant(this.pages.has(x),'Missing logical block 0x'+x.toString(16));const nc=this.channelCount,nz=this.zoneCount,ns=this.scanCount;invariant(nc>=1&&nc<=MAX_CHANNEL,'Suspicious channel count '+nc);invariant(nz>=0&&nz<=MAX_ZONE,'Suspicious zone count '+nz);invariant(ns>=0&&ns<=MAX_SCAN,'Suspicious scan count '+ns);for(let i=1;i<=nc;i++)this.chOffset(i);for(let i=1;i<=nz;i++)this.zoneOffset(i);for(let i=1;i<=ns;i++)this.scanOffset(i);}
+    checkLayout(){const b=this.bytes;invariant(b.length===659456,'Unsupported file length '+b.length+' (expected 659456 for this CPS image)');this.firmware=str(b,0x30,32);invariant(SUPPORTED_FIRMWARES.includes(this.firmware),'Unsupported firmware family: '+this.firmware+' (supported: '+SUPPORTED_FIRMWARES.join(', ')+')');this.pages=pageMap(b);for(const x of [0x11,0x12,0x5c])invariant(this.pages.has(x),'Missing logical block 0x'+x.toString(16));const nc=this.channelCount,nz=this.zoneCount,ns=this.scanCount;invariant(nc>=1&&nc<=MAX_CHANNEL,'Suspicious channel count '+nc);invariant(nz>=0&&nz<=MAX_ZONE,'Suspicious zone count '+nz);invariant(ns>=0&&ns<=MAX_SCAN,'Suspicious scan count '+ns);for(let i=1;i<=nc;i++)this.chOffset(i);for(let i=1;i<=nz;i++)this.zoneOffset(i);for(let i=1;i<=ns;i++)this.scanOffset(i);}
     block(id){let v=this.pages.get(id);invariant(v!==undefined,'Missing block ID 0x'+id.toString(16));return v}
     get channelCount(){return readLE(this.bytes,this.block(0x12))} get zoneCount(){return this.bytes[this.block(0x5c)]} get scanCount(){return this.bytes[this.block(0x11)]}
     chOffset(n){invariant(Number.isInteger(n)&&n>=1&&n<=MAX_CHANNEL,'Bad channel number '+n);let bank,local;if(n<=84){bank=0x12;local=16+(n-1)*48}else{bank=0x13+Math.floor((n-85)/85);local=((n-85)%85)*48}invariant(local+48<=4095,'Channel overlaps page ID');return this.block(bank)+local}
@@ -109,12 +118,12 @@
     setMembers(type,n,members){invariant(type==='zone'||type==='scan','Bad list type');const old=type==='zone'?this.zone(n).members:this.scan(n).members;if(Array.isArray(members)&&old.length===members.length&&old.every((x,i)=>x===members[i]))return 0;return this.change(type+' #'+n+' members',()=>this.writeMembers(type,n,members))}
     writeMembers(type,n,members){const b=this.bytes;let max=type==='zone'?64:15,p=type==='zone'?this.zoneOffset(n):this.scanOffset(n),start=type==='zone'?17:26;invariant(n<=(type==='zone'?this.zoneCount:this.scanCount),'List missing');invariant(Array.isArray(members)&&members.length<=max,'Maximum '+max+' channels per '+type);const seen=new Set();for(const num of members){invariant(Number.isInteger(num)&&num>=1&&num<=this.channelCount,'Invalid channel number '+num);invariant(!seen.has(num),'Duplicate channel #'+num);seen.add(num)}
       if(type==='zone')b[p+16]=members.length;else b[p+11]=members.length+1;
-      // Preserve original empty-slot representation where possible.
-      const fill=type==='scan'&&readLE(b,p+start+Math.min(max-1,members.length)*2)===65535?65535:0;
+      // Preserve original empty-slot representation where possible (0xFFFF vs 0x0000).
+      const fill=readLE(b,p+start+Math.min(max-1,members.length)*2)===65535?65535:0;
       for(let i=0;i<max;i++)writeLE(b,p+start+i*2,i<members.length?members[i]:fill);
     }
     setListName(type,n,name){invariant(type==='zone'||type==='scan','Invalid list type');if((type==='zone'?this.zone(n):this.scan(n)).name===name)return 0;return this.change(type+' #'+n+' name',()=>setStr(this.bytes,type==='zone'?this.zoneOffset(n):this.scanOffset(n),type==='zone'?16:11,name))}
-    addChannel(from=1){let newID=this.channelCount+1;this.change('Add analog channel #'+newID,()=>{invariant(newID<=MAX_CHANNEL,'Channel limit reached');const src=this.channel(from);invariant(!src.digital,'Clone an analog channel only; DMR contacts live in a separate block');const b=this.bytes,p=this.chOffset(newID);invariant(b.slice(p,p+CHANNEL_SIZE).every(x=>x===0||x===255),'Next channel slot contains nonempty bytes; refusing overwrite');b.set(b.slice(src.offset,src.offset+CHANNEL_SIZE),p);setStr(b,p,16,'NEW-'+newID);bset(b,p+24,8,8);bset(b,p+25,SCAN_INDEX_MASK,0);writeLE(b,this.block(0x12),newID)});return newID}
+    addChannel(from=1){let newID=this.channelCount+1;this.change('Add analog channel #'+newID,()=>{invariant(newID<=MAX_CHANNEL,'Channel limit reached');const src=this.channel(from);invariant(!src.digital,'Clone an analog channel only; DMR contacts live in a separate block');const b=this.bytes,p=this.chOffset(newID);invariant(isUnusedChannelSlot(b.slice(p,p+CHANNEL_SIZE)),'Next channel slot contains nonempty bytes; refusing overwrite');b.set(b.slice(src.offset,src.offset+CHANNEL_SIZE),p);setStr(b,p,16,'NEW-'+newID);bset(b,p+24,8,8);bset(b,p+25,SCAN_INDEX_MASK,0);writeLE(b,this.block(0x12),newID)});return newID}
     // CPS disk format: channels and their DMR TX-contact selectors are positional.
     // A channel deletion must move BOTH record arrays and remap every reference.
     // Verified against the user's OEM CPS before/after images for deletion of #2.
@@ -209,7 +218,7 @@
     save(){const warnings=this.validate();invariant(warnings.length===0,'Validation: '+warnings.join('; '));return this.bytes.slice()}
     stats(){return {firmware:this.firmware,length:this.bytes.length,channels:this.channelCount,zones:this.zoneCount,scans:this.scanCount,changedBytes:this.changedBytes(),changes:this.audit.length}}
   }
-  return {Codeplug,CTCSS,DCS,SCAN_INDEX_MASK,decodeFreq,encodeFreq,decodeTone,encodeTone,readLE,writeLE,SUPPORTED};
+  return {Codeplug,CTCSS,DCS,SCAN_INDEX_MASK,decodeFreq,encodeFreq,decodeTone,encodeTone,readLE,writeLE,SUPPORTED,SUPPORTED_FIRMWARES};
 });
 
 </script><script>
@@ -241,7 +250,7 @@ function unchanged(a,b){return Object.entries(b).every(([k,v])=>String(a[k])===S
 P.keys=function(){const b=this.bytes,p=this.block(0x04),flags=b[p+0x85],result={lockKey:!!(flags&1),knobLock:!!(flags&2),sideKeyLock:!!(flags&4),lockDelay:b[p+0x86],longPress:b[p+0x93]+1};for(const [key,rel]of Object.entries(KEY_FIELDS))result[key]=b[p+rel];return result};
 P.setKeys=function(patch){assert(patch&&typeof patch==='object','Invalid keys');if(unchanged(this.keys(),patch))return 0;return this.change('Key and lock settings',()=>{const b=this.bytes,p=this.block(0x04);for(const [k,v]of Object.entries(patch)){
   if(['lockKey','knobLock','sideKeyLock'].includes(k)){assert(typeof v==='boolean','Expected a boolean for '+k);let bit={lockKey:1,knobLock:2,sideKeyLock:4}[k];b[p+0x85]=(b[p+0x85]&~bit)|(v?bit:0)}
-  else if(k==='lockDelay'){assert(Number.isInteger(v)&&v>=5&&v<=60,'Keypad lock delay must be 5–60 seconds');b[p+0x86]=v}
+  else if(k==='lockDelay'){assert(Number.isInteger(v)&&(v===0||(v>=5&&v<=60)),'Keypad lock delay must be 0 (Off) or 5–60 seconds');b[p+0x86]=v}
   else if(k==='longPress'){assert(Number.isInteger(v)&&v>=1&&v<=5,'Long press time is 1–5');b[p+0x93]=v-1}
   else if(Object.hasOwn(KEY_FIELDS,k)){assert(Number.isInteger(v)&&v>=0&&v<FUN.length,'Unsupported key function');b[p+KEY_FIELDS[k]]=v}
   else throw Error('Unknown key setting '+k)
@@ -392,7 +401,7 @@ return {FUN,KEY_FIELDS};
     assert(HEADERS[type],'Unknown CSV type');
     let rows=[HEADERS[type]];
     if(type==='channels'){
-      for(const c of cp.channels())rows.push([c.id,c.name,c.rx?.toFixed(5)??'',c.tx?.toFixed(5)??'',modeNames[c.mode],powerNames[c.power]??c.power,c.txBlocked,c.bandwidth,c.digital?'':c.rxTone,c.digital?'':c.txTone,c.squelch,c.color??'',c.timeslot??'',c.scanAdd,c.scanIndex===0?'None':`#${c.scanIndex} · ${cp.scan(c.scanIndex).name}`]);
+      for(const c of cp.channels())rows.push([c.id,c.name,c.rx?.toFixed(5)??'',c.tx?.toFixed(5)??'',modeNames[c.mode],powerNames[c.power]??c.power,c.txBlocked,c.bandwidth,c.digital?'':c.rxTone,c.digital?'':c.txTone,c.squelch,c.color??'',c.timeslot??'',c.scanAdd,c.scanIndex===0?'None':(c.scanIndex<=cp.scanCount?`#${c.scanIndex} · ${cp.scan(c.scanIndex).name}`:`#${c.scanIndex}`)]);
     }else for(const l of (type==='zones'?cp.zones():cp.scans()))rows.push([l.id,l.name,l.members.join(';')]);
     return stringify(rows);
   }
@@ -717,7 +726,7 @@ function renderKeys(root){let state=cp.keys(),opts=globalThis.DM32Extras.FUN.map
  ${options('lockKey',state.lockKey,'Lock Key',[[false,'Manual'],[true,'Auto']])}
  ${options('knobLock',state.knobLock,'Knob Lock',bools)}
  ${options('sideKeyLock',state.sideKeyLock,'Side Key Lock',bools)}
- ${options('lockDelay',state.lockDelay,'Auto Keypad Lock Delay',Array.from({length:56},(_,i)=>[i+5,String(i+5)]))}
+ ${options('lockDelay',state.lockDelay,'Auto Keypad Lock Delay',[[0,'Off (0)'],...Array.from({length:56},(_,i)=>[i+5,String(i+5)])])}
  ${options('longPress',state.longPress,'Long Press Time',Array.from({length:5},(_,i)=>[i+1,String(i+1)]))}
  <h3 style="margin-top:20px">Programmable button functions</h3>
  <div class="split"><div>${keyRows.slice(0,4).map(([label,key])=>options(key,state[key],label,opts)).join('')}</div><div>${keyRows.slice(4).map(([label,key])=>options(key,state[key],label,opts)).join('')}</div></div>

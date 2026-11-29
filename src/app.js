@@ -180,7 +180,7 @@ function renderKeys(root){let state=cp.keys(),opts=globalThis.DM32Extras.FUN.map
  ${options('lockKey',state.lockKey,'Lock Key',[[false,'Manual'],[true,'Auto']])}
  ${options('knobLock',state.knobLock,'Knob Lock',bools)}
  ${options('sideKeyLock',state.sideKeyLock,'Side Key Lock',bools)}
- ${options('lockDelay',state.lockDelay,'Auto Keypad Lock Delay',Array.from({length:56},(_,i)=>[i+5,String(i+5)]))}
+ ${options('lockDelay',state.lockDelay,'Auto Keypad Lock Delay',[[0,'Off (0)'],...Array.from({length:56},(_,i)=>[i+5,String(i+5)])])}
  ${options('longPress',state.longPress,'Long Press Time',Array.from({length:5},(_,i)=>[i+1,String(i+1)]))}
  <h3 style="margin-top:20px">Programmable button functions</h3>
  <div class="split"><div>${keyRows.slice(0,4).map(([label,key])=>options(key,state[key],label,opts)).join('')}</div><div>${keyRows.slice(4).map(([label,key])=>options(key,state[key],label,opts)).join('')}</div></div>

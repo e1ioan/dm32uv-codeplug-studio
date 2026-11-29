@@ -1,6 +1,14 @@
-# v6 additions — Baofeng DM-32UV `DM32.NRF.01.049`
+# v6 additions — Baofeng DM-32UV (`DM32.NRF.01.049` & `DM32.01.L01.048`)
 
-Scope is restricted to the supplied 659456-byte CPS disk images. Everything is edited in memory; no radio connection.
+Scope is restricted to verified 659,456-byte CPS disk images (`DM32.NRF.01.049` and `DM32.01.L01.048`). Everything is edited in memory; no radio connection.
+
+## `DM32.01.L01.048` verification notes
+
+Binary comparison of real `DM32.01.L01.048` CPS `.data` dumps confirms the same 659,456-byte layout and logical block IDs (`0x04`, `0x0F`, `0x11`, `0x12`–`0x41`, `0x42`–`0x43`, `0x44`, `0x5C`–`0x64`, plus the untagged active Talk Group index page at `0x1B000`) with three practical differences handled cleanly:
+
+- **Auto keypad lock delay (`0x04` + `0x86`):** `DM32.01.L01.048` CPS images store `0x00` when auto keypad lock delay is disabled. Both `0` (Off) and `5–60` seconds are now accepted and exposed in Key Settings so editing other keys does not overwrite `0x00`.
+- **Pre-allocated channel placeholder (`channelCount + 1`):** `DM32.01.L01.048` CPS commonly leaves an unnamed 400.00000 MHz placeholder record (`0xFF`×16 name + `00 00 00 40` RX/TX) in the next unused channel slot. `addChannel()` accepts that exact unnamed placeholder while still refusing to overwrite any named or non-placeholder slot.
+- **Zone empty-slot padding (`0x5C`):** OEM CPS pads unused zone member slots with `0xFFFF` on many records; `writeMembers()` now preserves `0xFFFF` fill on zones as well as scan lists instead of replacing it with `0x0000`.
 
 ## Key Settings
 
